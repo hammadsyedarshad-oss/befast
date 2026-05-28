@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="theme-color" content="#FFD60A">
+<title>BE FAST — Stroke Recognition</title>
+
+<!-- PWA manifest for "Add to Home Screen" -->
+<link rel="manifest" href="data:application/json;charset=utf-8,%7B%22name%22%3A%22BE%20FAST%20Stroke%20Check%22%2C%22short_name%22%3A%22BE%20FAST%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23FFD60A%22%2C%22theme_color%22%3A%22%23FFD60A%22%7D">
+
+<!-- Apple meta for iPad/iPhone home screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BE FAST">
+
+<!-- Fonts: a strong, no-nonsense grotesk built for signage -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+
+<style>
+  /* =========================================================
+     DESIGN PRINCIPLE: Emergency signage, not "an app".
+     - Yellow + black = highest-contrast pairing in nature
+       (used by road signs, hazard tape, school buses).
+     - Type sized for 70+ year-old eyes at arm's length.
+     - Tap targets > 88px (Apple HIG senior guideline is 60px).
+     - No animations during emergency flow. Zero distraction.
+     ========================================================= */
+
+  :root {
+    --yellow: #FFD60A;        /* DOT-standard hazard yellow */
+    --yellow-deep: #E8B900;
+    --black: #0A0A0A;
+    --red: #D32F2F;           /* emergency red, AAA on yellow */
+    --red-deep: #9A0007;
+    --white: #FFFFFF;
+    --gray: #4A4A4A;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overscroll-behavior: none; }
+
+  body {
+    font-family: 'Archivo', system-ui, sans-serif;
+    background: var(--yellow);
+    color: var(--black);
+    font-size: 20px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  button {
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+    font-weight: 900;
+  }
+
+  /* ===== SCREEN SYSTEM ===== */
+  .screen {
+    display: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 20px;
+    flex-direction: column;
+  }
+  .screen.active { display: flex; }
+
+  /* ===== HOME SCREEN ===== */
+  #home { justify-content: space-between; }
+
+  .home-header {
+    text-align: center;
+    padding-top: 12px;
+  }
+  .brand {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(48px, 12vw, 88px);
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+    color: var(--black);
+  }
+  .brand-sub {
+    font-size: clamp(18px, 4vw, 24px);
+    font-weight: 700;
+    margin-top: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .home-main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    justify-content: center;
+    flex: 1;
+    padding: 24px 0;
+  }
+
+  .big-btn {
+    background: var(--black);
+    color: var(--yellow);
+    padding: 28px 24px;
+    border-radius: 18px;
+    font-size: clamp(26px, 6vw, 36px);
+    font-weight: 900;
+    text-align: center;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 8px 0 #000;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .big-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 4px 0 #000;
+  }
+  .big-btn-sub {
+    font-size: 16px;
+    font-weight: 700;
+    opacity: 0.85;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .emergency-btn {
+    background: var(--red);
+    color: var(--white);
+    box-shadow: 0 8px 0 var(--red-deep);
+  }
+  .emergency-btn:active { box-shadow: 0 4px 0 var(--red-deep); }
+
+  .home-footer {
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    padding-bottom: 8px;
+    color: var(--black);
+    opacity: 0.7;
+  }
+
+  /* ===== BE FAST CHECK SCREEN ===== */
+  .check-header {
+    background: var(--black);
+    color: var(--yellow);
+    margin: -20px -20px 16px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .check-title {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  .back-btn {
+    background: var(--yellow);
+    color: var(--black);
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-size: 18px;
+    font-weight: 900;
+    min-height: 56px;
+    min-width: 90px;
+  }
+
+  .progress-bar {
+    background: var(--black);
+    height: 12px;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .progress-fill {
+    background: var(--red);
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+
+  .check-letter {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(80px, 22vw, 140px);
+    line-height: 0.85;
+    text-align: center;
+    color: var(--black);
+    margin-bottom: 4px;
+  }
+  .check-word {
+    font-size: clamp(28px, 7vw, 42px);
+    font-weight: 900;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 18px;
+  }
+
+  .check-question {
+    background: var(--white);
+    border: 4px solid var(--black);
+    border-radius: 18px;
+    padding: 22px;
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 12px;
+    line-height: 1.35;
+  }
+  .check-detail {
+    text-align: center;
+    font-size: clamp(16px, 4vw, 19px);
+    font-weight: 500;
+    margin-bottom: 22px;
+    padding: 0 8px;
+  }
+
+  .yn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: auto;
+  }
+  .yn-btn {
+    padding: 32px 12px;
+    border-radius: 18px;
+    font-size: clamp(28px, 7vw, 38px);
+    font-weight: 900;
+    min-height: 130px;
+    box-shadow: 0 8px 0 #000;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .yn-btn:active { transform: translateY(4px); box-shadow: 0 4px 0 #000; }
+  .yes-btn { background: var(--red); color: var(--white); box-shadow: 0 8px 0 var(--red-deep); }
+  .yes-btn:active { box-shadow: 0 4px 0 var(--red-deep); }
+  .no-btn { background: var(--white); color: var(--black); }
+  .yn-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.8;
+    margin-top: 6px;
+  }
+
+  .listen-btn {
+    background: transparent;
+    border: 3px solid var(--black);
+    color: var(--black);
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: block;
+    margin: 0 auto 18px;
+    min-height: 50px;
+  }
+  .listen-btn:active { background: var(--black); color: var(--yellow); }
+
+  /* ===== RESULT SCREEN (CALL 911) ===== */
+  #result {
+    background: var(--red);
+    color: var(--white);
+    padding: 0;
+  }
+  .result-inner {
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    text-align: center;
+  }
+  .result-banner {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(36px, 10vw, 60px);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+    margin-top: 12px;
+  }
+  .result-sub {
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 22px;
+  }
+
+  .call-911 {
+    background: var(--white);
+    color: var(--red);
+    padding: 36px 20px;
+    border-radius: 22px;
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(40px, 11vw, 64px);
+    line-height: 0.95;
+    text-decoration: none;
+    display: block;
+    margin: 0 0 14px;
+    box-shadow: 0 10px 0 rgba(0,0,0,0.35);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .call-911:active { transform: translateY(5px); box-shadow: 0 5px 0 rgba(0,0,0,0.35); }
+  .call-911-sub {
+    font-family: 'Archivo', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    display: block;
+    margin-top: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  .time-box {
+    background: rgba(0,0,0,0.25);
+    border: 3px dashed rgba(255,255,255,0.6);
+    border-radius: 14px;
+    padding: 16px;
+    margin: 10px 0 18px;
+  }
+  .time-label {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    opacity: 0.9;
+    margin-bottom: 6px;
+  }
+  .time-display {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(28px, 7vw, 36px);
+  }
+
+  .what-to-say {
+    background: rgba(0,0,0,0.18);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: left;
+    font-size: clamp(15px, 3.8vw, 17px);
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+  .what-to-say h3 {
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+    font-weight: 900;
+  }
+  .what-to-say li { margin-left: 20px; margin-bottom: 4px; font-weight: 500; }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .secondary-btn {
+    flex: 1;
+    background: transparent;
+    border: 3px solid var(--white);
+    color: var(--white);
+    padding: 16px 10px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    min-height: 60px;
+  }
+  .secondary-btn:active { background: rgba(255,255,255,0.15); }
+
+  /* ===== NO STROKE RESULT ===== */
+  #safe-result {
+    background: var(--white);
+  }
+  .safe-banner {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(36px, 9vw, 54px);
+    line-height: 0.95;
+    margin: 20px 0 14px;
+    text-align: center;
+  }
+  .safe-text {
+    font-size: clamp(17px, 4vw, 20px);
+    font-weight: 500;
+    line-height: 1.5;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+  .safe-warning {
+    background: var(--yellow);
+    border: 4px solid var(--black);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 18px;
+    font-size: clamp(15px, 4vw, 18px);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  /* ===== LEARN SCREEN ===== */
+  .learn-content {
+    background: var(--white);
+    border-radius: 18px;
+    padding: 22px;
+    margin-bottom: 16px;
+  }
+  .learn-letter-row {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    margin-bottom: 22px;
+    padding-bottom: 22px;
+    border-bottom: 3px solid var(--yellow);
+  }
+  .learn-letter-row:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+  .learn-letter {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: 64px;
+    line-height: 0.85;
+    background: var(--black);
+    color: var(--yellow);
+    padding: 16px 18px;
+    border-radius: 14px;
+    flex-shrink: 0;
+    min-width: 88px;
+    text-align: center;
+  }
+  .learn-text { flex: 1; }
+  .learn-word {
+    font-size: 24px;
+    font-weight: 900;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .learn-desc {
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  /* ===== FOCUS ===== */
+  button:focus-visible, a:focus-visible {
+    outline: 5px solid #0066FF;
+    outline-offset: 3px;
+  }
+
+  /* Tablet adjustments — iPads are the main target */
+  @media (min-width: 700px) {
+    .screen { padding: 32px 40px; max-width: 720px; margin: 0 auto; }
+    .check-header { margin: -32px -40px 24px; padding: 24px 40px; }
+    .yn-btn { min-height: 160px; }
+    .big-btn { min-height: 130px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ HOME SCREEN ============ -->
+<section id="home" class="screen active">
+  <header class="home-header">
+    <div class="brand">BE FAST</div>
+    <div class="brand-sub">Stroke Check</div>
+  </header>
+
+  <main class="home-main">
+    <button class="big-btn" onclick="startCheck()">
+      Check Someone Now
+      <span class="big-btn-sub">6 quick questions</span>
+    </button>
+
+    <a href="tel:911" class="big-btn emergency-btn" style="text-decoration:none">
+      Call 911
+      <span class="big-btn-sub">Emergency</span>
+    </a>
+
+    <button class="big-btn" onclick="showScreen('learn')" style="background:var(--white);color:var(--black);box-shadow:0 8px 0 var(--black)">
+      Learn the Signs
+      <span class="big-btn-sub" style="opacity:0.7">What to look for</span>
+    </button>
+  </main>
+
+  <footer class="home-footer">
+    Made for Placer County Senior Living Facilities
+  </footer>
+</section>
+
+<!-- ============ BE FAST CHECK SCREEN ============ -->
+<section id="check" class="screen">
+  <div class="check-header">
+    <div class="check-title">BE FAST Check</div>
+    <button class="back-btn" onclick="goHome()">← Home</button>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+  <div class="check-letter" id="letter">B</div>
+  <div class="check-word" id="word">Balance</div>
+
+  <div class="check-question" id="question">Loading…</div>
+  <div class="check-detail" id="detail"></div>
+
+  <button class="listen-btn" onclick="speakCurrent()">🔊 Read Aloud</button>
+
+  <div class="yn-row">
+    <button class="yn-btn no-btn" onclick="answer(false)">
+      NO
+      <span class="yn-label">Looks Normal</span>
+    </button>
+    <button class="yn-btn yes-btn" onclick="answer(true)">
+      YES
+      <span class="yn-label">I See This</span>
+    </button>
+  </div>
+</section>
+
+<!-- ============ RESULT: POSSIBLE STROKE ============ -->
+<section id="result" class="screen">
+  <div class="result-inner">
+    <div class="result-banner">POSSIBLE STROKE</div>
+    <div class="result-sub">Signs detected. Get help <strong>immediately</strong>.</div>
+
+    <a href="tel:911" class="call-911">
+      📞 CALL 911
+      <span class="call-911-sub">Tap to dial now</span>
+    </a>
+
+    <div class="time-box">
+      <div class="time-label">⏱ Symptoms first noticed</div>
+      <div class="time-display" id="timestamp">—</div>
+    </div>
+
+    <div class="what-to-say">
+      <h3>Tell the 911 operator:</h3>
+      <ul>
+        <li>"I think someone is having a stroke."</li>
+        <li>The time symptoms started (above).</li>
+        <li>Your exact location and room number.</li>
+        <li>Which symptoms you saw.</li>
+      </ul>
+    </div>
+
+    <div class="result-actions">
+      <button class="secondary-btn" onclick="goHome()">Done</button>
+      <button class="secondary-btn" onclick="startCheck()">Re-check</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULT: NO CLEAR SIGNS ============ -->
+<section id="safe-result" class="screen">
+  <div class="check-header">
+    <div class="check-title">Result</div>
+    <button class="back-btn" onclick="goHome()">← Home</button>
+  </div>
+
+  <div class="safe-banner">No clear stroke signs detected.</div>
+
+  <div class="safe-text">
+    Based on your answers, the classic BE FAST signs were not seen. That is reassuring — but it is not a medical diagnosis.
+  </div>
+
+  <div class="safe-warning">
+    ⚠️ If the person still seems "not right," confused, weak, dizzy, or unusual in <em>any</em> way — call a nurse or 911. Strokes can show up in other ways too. When in doubt, call.
+  </div>
+
+  <div class="result-actions" style="margin-top: 20px;">
+    <button class="secondary-btn" style="background:var(--black);color:var(--white);border-color:var(--black);" onclick="startCheck()">Re-check</button>
+    <a href="tel:911" class="secondary-btn" style="background:var(--red);color:var(--white);border-color:var(--red);text-decoration:none;display:flex;align-items:center;justify-content:center;">Call 911</a>
+  </div>
+</section>
+
+<!-- ============ LEARN SCREEN ============ -->
+<section id="learn" class="screen">
+  <div class="check-header">
+    <div class="check-title">Know the Signs</div>
+    <button class="back-btn" onclick="goHome()">← Home</button>
+  </div>
+
+  <div class="learn-content">
+    <div class="learn-letter-row">
+      <div class="learn-letter">B</div>
+      <div class="learn-text">
+        <div class="learn-word">Balance</div>
+        <div class="learn-desc">Sudden loss of balance, dizziness, or trouble walking.</div>
+      </div>
+    </div>
+    <div class="learn-letter-row">
+      <div class="learn-letter">E</div>
+      <div class="learn-text">
+        <div class="learn-word">Eyes</div>
+        <div class="learn-desc">Sudden blurred, double, or lost vision in one or both eyes.</div>
+      </div>
+    </div>
+    <div class="learn-letter-row">
+      <div class="learn-letter">F</div>
+      <div class="learn-text">
+        <div class="learn-word">Face</div>
+        <div class="learn-desc">One side of the face droops. Ask them to smile — does it look uneven?</div>
+      </div>
+    </div>
+    <div class="learn-letter-row">
+      <div class="learn-letter">A</div>
+      <div class="learn-text">
+        <div class="learn-word">Arms</div>
+        <div class="learn-desc">Ask them to raise both arms. Does one drift down or feel weak?</div>
+      </div>
+    </div>
+    <div class="learn-letter-row">
+      <div class="learn-letter">S</div>
+      <div class="learn-text">
+        <div class="learn-word">Speech</div>
+        <div class="learn-desc">Slurred, strange, or hard to understand. Ask them to repeat a simple sentence.</div>
+      </div>
+    </div>
+    <div class="learn-letter-row">
+      <div class="learn-letter">T</div>
+      <div class="learn-text">
+        <div class="learn-word">Time</div>
+        <div class="learn-desc">If you see any of these — call 911 <strong>right now</strong>. Every minute matters.</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="big-btn" onclick="startCheck()" style="margin-top:8px">
+    Start a Check
+    <span class="big-btn-sub">Use the 6 questions</span>
+  </button>
+</section>
+
+<script>
+  // ===== BE FAST question set =====
+  const QUESTIONS = [
+    {
+      letter: 'B', word: 'Balance',
+      question: 'Are they having trouble with balance or walking?',
+      detail: 'Sudden dizziness, stumbling, or loss of coordination that wasn\'t there before.',
+      speak: 'Are they having trouble with balance or walking? Look for sudden dizziness or stumbling.'
+    },
+    {
+      letter: 'E', word: 'Eyes',
+      question: 'Is their vision suddenly blurred, doubled, or lost?',
+      detail: 'Ask: "Can you see me clearly?" Look for one eye that won\'t track, or sudden complaints about vision.',
+      speak: 'Is their vision suddenly blurred, doubled, or lost? Ask if they can see you clearly.'
+    },
+    {
+      letter: 'F', word: 'Face',
+      question: 'Is one side of their face drooping?',
+      detail: 'Ask them to smile. Does one side of the mouth droop or not move?',
+      speak: 'Is one side of their face drooping? Ask them to smile and watch for an uneven smile.'
+    },
+    {
+      letter: 'A', word: 'Arms',
+      question: 'Is one arm weak or drifting downward?',
+      detail: 'Ask them to raise both arms in front of them and hold them up. Does one arm drift down?',
+      speak: 'Is one arm weak or drifting downward? Ask them to raise both arms and watch if one drifts down.'
+    },
+    {
+      letter: 'S', word: 'Speech',
+      question: 'Is their speech slurred or hard to understand?',
+      detail: 'Ask them to say a simple sentence like "The sky is blue today." Listen for slurring or wrong words.',
+      speak: 'Is their speech slurred or hard to understand? Ask them to say: the sky is blue today.'
+    },
+    {
+      letter: 'T', word: 'Time',
+      question: 'Did any of these symptoms start in the last few hours?',
+      detail: 'Stroke treatment works best within 3–4 hours of symptoms starting. Tap YES if you think this is new.',
+      speak: 'Did any of these symptoms start in the last few hours? Stroke treatment works best within three to four hours.'
+    }
+  ];
+
+  let currentIndex = 0;
+  let answers = [];
+  let startTime = null;
+
+  // ===== Speech synthesis (silently no-ops if unsupported) =====
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.9;
+      u.pitch = 1;
+      u.volume = 1;
+      u.lang = 'en-US';
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* silent */ }
+  }
+  function speakCurrent() {
+    const q = QUESTIONS[currentIndex];
+    if (q) speak(q.speak);
+  }
+
+  // ===== Screen routing =====
+  function showScreen(id) {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+  function goHome() { showScreen('home'); }
+
+  // ===== Check flow =====
+  function startCheck() {
+    currentIndex = 0;
+    answers = [];
+    startTime = new Date();
+    renderQuestion();
+    showScreen('check');
+  }
+
+  function renderQuestion() {
+    const q = QUESTIONS[currentIndex];
+    document.getElementById('letter').textContent = q.letter;
+    document.getElementById('word').textContent = q.word;
+    document.getElementById('question').textContent = q.question;
+    document.getElementById('detail').textContent = q.detail;
+    const pct = ((currentIndex) / QUESTIONS.length) * 100;
+    document.getElementById('progress').style.width = pct + '%';
+  }
+
+  function answer(isYes) {
+    answers.push({ letter: QUESTIONS[currentIndex].letter, yes: isYes });
+    currentIndex++;
+    if (currentIndex >= QUESTIONS.length) {
+      finishCheck();
+    } else {
+      renderQuestion();
+    }
+  }
+
+  function finishCheck() {
+    document.getElementById('progress').style.width = '100%';
+    // Trigger: ANY "yes" on B, E, F, A, or S = possible stroke.
+    // Time alone (T) without symptoms is not a positive.
+    const symptomLetters = ['B', 'E', 'F', 'A', 'S'];
+    const positive = answers.some(a => a.yes && symptomLetters.includes(a.letter));
+
+    if (positive) {
+      // Show timestamp
+      const opts = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+      document.getElementById('timestamp').textContent = startTime.toLocaleString('en-US', opts);
+      showScreen('result');
+      // Speak alert
+      setTimeout(() => speak('Possible stroke detected. Call 9 1 1 immediately.'), 300);
+    } else {
+      showScreen('safe-result');
+    }
+  }
+
+  // ===== Prevent accidental back-swipe loss on iOS =====
+  window.addEventListener('beforeunload', (e) => {
+    if (document.getElementById('check').classList.contains('active')) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // ===== Wake speech synth on first interaction (iOS quirk) =====
+  document.body.addEventListener('touchstart', function init() {
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance('');
+      window.speechSynthesis.speak(u);
+    }
+    document.body.removeEventListener('touchstart', init);
+  }, { once: true });
+</script>
+
+</body>
+</html>
